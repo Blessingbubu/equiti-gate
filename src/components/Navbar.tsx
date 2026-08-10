@@ -1,294 +1,248 @@
-import Link from "next/link";
+"use client";
 
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { useRouter } from "next/navigation";
 
 export default function Navbar() {
+const supabase = createClient();
+const router = useRouter();
 
+const [user, setUser] = useState<unknown>(null);
+const [mobileOpen, setMobileOpen] = useState(false);
 
-  return (
+useEffect(() => {
+async function getUser() {
+const {
+data: { user },
+} = await supabase.auth.getUser();
 
-    <nav
-      className="
-      sticky
-      top-0
-      z-50
-      border-b
-      border-gray-200
-      bg-white/95
-      backdrop-blur
-      "
-    >
+  setUser(user);
+}
 
+getUser();
 
-      <div
-        className="
-        mx-auto
-        flex
-        max-w-7xl
-        items-center
-        justify-between
-        px-8
-        py-5
-        "
-      >
+const {
+  data: { subscription },
+} = supabase.auth.onAuthStateChange((_event, session) => {
+  setUser(session?.user ?? null);
+});
 
+return () => {
+  subscription.unsubscribe();
+};
 
+}, [supabase]);
 
+async function handleLogout() {
+await supabase.auth.signOut();
 
+setUser(null);
+setMobileOpen(false);
 
-        {/* LOGO */}
-
-
-        <Link
-          href="/"
-          className="
-          flex
-          items-center
-          gap-3
-          "
-        >
-
-
-          <div
-            className="
-            flex
-            h-12
-            w-12
-            items-center
-            justify-center
-            rounded-2xl
-            bg-gradient-to-br
-            from-emerald-700
-            to-emerald-900
-            text-xl
-            font-black
-            text-white
-            shadow-lg
-            "
-          >
-
-            EG
-
-          </div>
-
-
-
-
-
-          <div>
-
-
-            <h1
-              className="
-              text-xl
-              font-black
-              tracking-tight
-              text-gray-900
-              "
-            >
-
-              Equiti Gates
-
-            </h1>
-
-
-
-
-            <p
-              className="
-              text-xs
-              font-medium
-              uppercase
-              tracking-widest
-              text-gray-500
-              "
-            >
-
-              Global Real Estate Investment
-
-            </p>
-
-
-          </div>
-
-
-
-        </Link>
-
-
-
-
-
-
-
-
-
-        {/* MENU */}
-
-
-        <div
-          className="
-          hidden
-          items-center
-          gap-9
-          md:flex
-          "
-        >
-
-
-
-          <NavLink
-            href="/"
-            text="Home"
-          />
-
-
-
-          <NavLink
-            href="/properties"
-            text="Properties"
-          />
-
-
-
-          <NavLink
-            href="/how-it-works"
-            text="How It Works"
-          />
-
-
-
-          <NavLink
-            href="/about"
-            text="About"
-          />
-
-
-
-        </div>
-
-
-
-
-
-
-
-
-
-        {/* ACTIONS */}
-
-
-        <div
-          className="
-          hidden
-          items-center
-          gap-5
-          md:flex
-          "
-        >
-
-
-          <Link
-
-            href="/login"
-
-            className="
-            text-sm
-            font-semibold
-            text-gray-700
-            transition
-            hover:text-emerald-700
-            "
-
-          >
-
-            Login
-
-          </Link>
-
-
-
-
-
-          <Link
-
-            href="/invest"
-
-            className="
-            rounded-xl
-            bg-emerald-700
-            px-7
-            py-3
-            text-sm
-            font-bold
-            text-white
-            shadow-lg
-            transition
-            hover:-translate-y-0.5
-            hover:bg-emerald-800
-            "
-
-          >
-
-            Start Investing
-
-          </Link>
-
-
-
-        </div>
-
-
-
-
-
-      </div>
-
-
-    </nav>
-
-
-  );
+router.push("/");
+router.refresh();
 
 }
 
+return (
+<nav className="sticky top-0 z-50 border-b border-black/10 bg-white/95 backdrop-blur-xl">
+<div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 lg:px-8">
 
-
-
-
-
-
-
-
-function NavLink({
-  href,
-  text,
-}: {
-  href:string;
-  text:string;
-}) {
-
-
-  return (
+    {/* LOGO */}
 
     <Link
-
-      href={href}
-
-      className="
-      relative
-      text-sm
-      font-semibold
-      text-gray-700
-      transition
-      hover:text-emerald-700
-      "
-
+      href="/"
+      className="flex items-center gap-3"
+      onClick={() => setMobileOpen(false)}
     >
+      <div className="flex h-11 w-11 items-center justify-center bg-black text-lg font-black tracking-tight text-white">
+        BS
+      </div>
 
-      {text}
+      <div>
+        <h1 className="text-lg font-black tracking-[0.08em] text-black">
+          BlackStone
+        </h1>
 
+        <p className="hidden text-[9px] font-medium uppercase tracking-[0.22em] text-gray-500 sm:block">
+          Real Estate Investment
+        </p>
+      </div>
     </Link>
 
-  );
+    {/* DESKTOP NAVIGATION */}
 
+    <div className="hidden items-center gap-8 md:flex">
+
+      <NavLink href="/" text="Home" />
+
+      <NavLink href="/properties" text="Properties" />
+
+      <NavLink href="/how-it-works" text="How It Works" />
+
+      <NavLink href="/about" text="About" />
+
+    </div>
+
+    {/* DESKTOP ACTIONS */}
+
+    <div className="hidden items-center gap-4 md:flex">
+
+      {user ? (
+        <>
+          <Link
+            href="/dashboard"
+            className="text-sm font-semibold text-gray-700 transition hover:text-black"
+          >
+            Dashboard
+          </Link>
+
+          <button
+            onClick={handleLogout}
+            className="border border-black bg-black px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-gray-800"
+          >
+            Logout
+          </button>
+        </>
+      ) : (
+        <>
+          <Link
+            href="/login"
+            className="text-sm font-semibold text-gray-700 transition hover:text-black"
+          >
+            Login
+          </Link>
+
+          <Link
+            href="/register"
+            className="border border-black bg-black px-6 py-3 text-sm font-bold text-white transition hover:bg-gray-800"
+          >
+            Get Started
+          </Link>
+        </>
+      )}
+
+    </div>
+
+    {/* MOBILE MENU BUTTON */}
+
+    <button
+      type="button"
+      onClick={() => setMobileOpen(!mobileOpen)}
+      className="flex h-10 w-10 items-center justify-center border border-black/10 text-black md:hidden"
+      aria-label="Toggle navigation menu"
+    >
+      <span className="text-xl">
+        {mobileOpen ? "×" : "☰"}
+      </span>
+    </button>
+
+  </div>
+
+  {/* MOBILE MENU */}
+
+  {mobileOpen && (
+    <div className="border-t border-black/10 bg-white px-5 py-6 md:hidden">
+
+      <div className="flex flex-col gap-5">
+
+        <NavLink
+          href="/"
+          text="Home"
+          onClick={() => setMobileOpen(false)}
+        />
+
+        <NavLink
+          href="/properties"
+          text="Properties"
+          onClick={() => setMobileOpen(false)}
+        />
+
+        <NavLink
+          href="/how-it-works"
+          text="How It Works"
+          onClick={() => setMobileOpen(false)}
+        />
+
+        <NavLink
+          href="/about"
+          text="About"
+          onClick={() => setMobileOpen(false)}
+        />
+
+        <div className="mt-2 border-t border-black/10 pt-5">
+
+          {user ? (
+            <div className="flex flex-col gap-3">
+
+              <Link
+                href="/dashboard"
+                onClick={() => setMobileOpen(false)}
+                className="border border-black px-5 py-3 text-center text-sm font-semibold text-black"
+              >
+                Dashboard
+              </Link>
+
+              <button
+                onClick={handleLogout}
+                className="bg-black px-5 py-3 text-sm font-semibold text-white"
+              >
+                Logout
+              </button>
+
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3">
+
+              <Link
+                href="/login"
+                onClick={() => setMobileOpen(false)}
+                className="border border-black px-5 py-3 text-center text-sm font-semibold text-black"
+              >
+                Login
+              </Link>
+
+              <Link
+                href="/register"
+                onClick={() => setMobileOpen(false)}
+                className="bg-black px-5 py-3 text-center text-sm font-semibold text-white"
+              >
+                Get Started
+              </Link>
+
+            </div>
+          )}
+
+        </div>
+
+      </div>
+
+    </div>
+  )}
+
+</nav>
+
+);
+}
+
+function NavLink({
+href,
+text,
+onClick,
+}: {
+href: string;
+text: string;
+onClick?: () => void;
+}) {
+return (
+<Link
+href={href}
+onClick={onClick}
+className="text-sm font-semibold text-gray-700 transition hover:text-black"
+>
+{text}
+</Link>
+);
 }
