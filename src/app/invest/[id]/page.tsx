@@ -1,452 +1,499 @@
-	import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/supabase/server";
 import { notFound, redirect } from "next/navigation";
 import InvestmentForm from "@/components/investments/InvestmentForm";
 
 export default async function InvestPage({
-params,
+  params,
 }: {
-params: Promise<{ id: string }>;
+  params: Promise<{ id: string }>;
 }) {
-const { id } = await params;
+  const { id } = await params;
 
-const supabase = await createClient();
+  const supabase = await createClient();
 
-const {
-data: property,
-error,
-} = await supabase
-.from("properties")
-.select("*")
-.eq("id", id)
-.single();
+  const {
+    data: property,
+    error,
+  } = await supabase
+    .from("properties")
+    .select("*")
+    .eq("id", id)
+    .single();
 
-if (error || !property) {
-notFound();
-}
+  if (error || !property) {
+    notFound();
+  }
 
-const {
-data: { user },
-} = await supabase.auth.getUser();
+  const {
+    data: {
+      user,
+    },
+  } = await supabase.auth.getUser();
 
-if (!user) {
-redirect("/register?redirect=/invest/${id}");
-}
+  if (!user) {
+    redirect(`/register?redirect=/invest/${id}`);
+  }
 
-const fundingPercentage = Math.min(
-(
-Number(property.amount_raised || 0) /
-Number(property.funding_goal || 1)
-) * 100,
-100
-);
+  /*
+    Get approved/active investments for this property.
+    We count unique users rather than investment transactions.
+  */
+  const {
+    data: investments,
+  } = await supabase
+    .from("investments")
+    .select("user_id, status")
+    .eq("property_id", id)
+    .in("status", ["Approved", "Active"]);
 
-return (
-<main className="min-h-screen bg-[#f5f4f0] text-neutral-900">
+  const uniqueInvestors = new Set<string>();
 
-  {/* HERO IMAGE */}
+  investments?.forEach((investment) => {
+    if (investment.user_id) {
+      uniqueInvestors.add(investment.user_id);
+    }
+  });
 
-  <section className="relative">
+  const investorCount = uniqueInvestors.size;
 
-    <div className="relative h-[520px] w-full overflow-hidden">
+  const fundingGoal = Number(
+    property.funding_goal || 0
+  );
 
-      {property.image_url ? (
-        <img
-          src={property.image_url}
-          alt={property.title}
-          className="h-full w-full object-cover"
-        />
-      ) : (
-        <div className="h-full w-full bg-neutral-900" />
-      )}
+  const amountRaised = Number(
+    property.amount_raised || 0
+  );
 
-      <div className="absolute inset-0 bg-gradient-to-t from-black via-black/35 to-black/10" />
+  const fundingPercentage =
+    fundingGoal > 0
+      ? Math.min(
+          (amountRaised / fundingGoal) * 100,
+          100
+        )
+      : 0;
 
-      {/* TOP LABEL */}
+  return (
+    <main className="min-h-screen bg-[#f7f6f2] text-neutral-950">
 
-      <div className="absolute left-6 top-6 md:left-12 md:top-10">
+      {/* HERO */}
 
-        <div className="border border-white/25 bg-black/60 px-5 py-3 backdrop-blur-md">
+      <section className="bg-neutral-950 px-6 py-16 text-white lg:px-8">
 
-          <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-[#d7bd82]">
-            BlackStone Investment Opportunity
-          </p>
+        <div className="mx-auto max-w-7xl">
 
-        </div>
+          <div className="flex items-center gap-4">
 
-      </div>
+            <span className="h-px w-12 bg-[#c7a86b]" />
 
-      {/* ROI */}
+            <p className="text-xs font-bold uppercase tracking-[0.35em] text-[#d8bd83]">
+              BlackStone Investment Opportunity
+            </p>
 
-      <div className="absolute right-6 top-6 md:right-12 md:top-10">
+          </div>
 
-        <div className="border border-[#d7bd82]/50 bg-black/70 px-5 py-3 backdrop-blur-md">
-
-          <p className="text-[10px] uppercase tracking-[0.2em] text-white/60">
-            Expected ROI
-          </p>
-
-          <p className="mt-1 text-2xl font-bold text-[#d7bd82]">
-            {property.expected_roi}%
-          </p>
-
-        </div>
-
-      </div>
-
-      {/* HERO CONTENT */}
-
-      <div className="absolute bottom-0 left-0 right-0">
-
-        <div className="mx-auto max-w-7xl px-6 pb-12 md:px-10 md:pb-16">
-
-          <p className="text-sm font-medium text-white/60">
-            📍 {property.city}, {property.country}
-          </p>
-
-          <h1 className="mt-4 max-w-4xl text-4xl font-semibold tracking-tight text-white md:text-6xl">
+          <h1 className="mt-7 max-w-5xl text-4xl font-semibold leading-tight tracking-[-0.03em] sm:text-5xl lg:text-6xl">
             {property.title}
           </h1>
 
-          <p className="mt-5 max-w-3xl text-base leading-7 text-white/70 md:text-lg">
-            {property.description}
+          <p className="mt-5 text-sm uppercase tracking-[0.18em] text-white/50">
+            {property.city}, {property.country}
           </p>
 
         </div>
 
-      </div>
+      </section>
 
-    </div>
 
-  </section>
+      {/* PROPERTY IMAGE */}
 
-  {/* MAIN CONTENT */}
+      <section className="px-6 pt-8 lg:px-8">
 
-  <div className="mx-auto max-w-7xl px-6 py-12 md:px-10 md:py-16">
+        <div className="mx-auto max-w-7xl">
 
-    <div className="grid gap-10 lg:grid-cols-[1fr_380px]">
+          <div className="relative h-[420px] overflow-hidden bg-neutral-900 lg:h-[560px]">
 
-      {/* LEFT COLUMN */}
+            {property.image_url ? (
 
-      <div>
+              <img
+                src={property.image_url}
+                alt={property.title}
+                className="h-full w-full object-cover"
+              />
 
-        {/* INVESTMENT SNAPSHOT */}
+            ) : (
 
-        <section>
+              <div className="flex h-full items-center justify-center">
 
-          <div className="mb-6">
+                <span className="text-xs font-semibold uppercase tracking-[0.3em] text-white/30">
+                  BlackStone Property
+                </span>
 
-            <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-[#9c7b43]">
-              Investment Overview
+              </div>
+
+            )}
+
+            {/* ROI BADGE */}
+
+            {property.expected_roi !== null && (
+
+              <div className="absolute left-6 top-6 bg-[#c7a86b] px-5 py-3 text-sm font-bold text-black">
+
+                {property.expected_roi}% Expected ROI
+
+              </div>
+
+            )}
+
+          </div>
+
+        </div>
+
+      </section>
+
+
+      {/* PROPERTY OVERVIEW */}
+
+      <section className="px-6 py-16 lg:px-8">
+
+        <div className="mx-auto grid max-w-7xl gap-12 lg:grid-cols-[1.4fr_0.6fr]">
+
+          {/* DESCRIPTION */}
+
+          <div>
+
+            <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#9b7a3f]">
+              Property Overview
             </p>
 
-            <h2 className="mt-3 text-3xl font-semibold tracking-tight">
-              Property Investment Snapshot
+            <h2 className="mt-5 text-3xl font-semibold tracking-tight sm:text-4xl">
+              An opportunity built around real assets.
             </h2>
 
-          </div>
+            <div className="mt-7 max-w-3xl text-lg leading-8 text-neutral-600">
 
-          <div className="grid gap-px overflow-hidden border border-neutral-200 bg-neutral-200 sm:grid-cols-2">
-
-            <InfoCard
-              title="Property Value"
-              value={`$${Number(
-                property.total_value || 0
-              ).toLocaleString()}`}
-            />
-
-            <InfoCard
-              title="Minimum Investment"
-              value={`$${Number(
-                property.minimum_investment || 0
-              ).toLocaleString()}`}
-            />
-
-            <InfoCard
-              title="Expected ROI"
-              value={`${property.expected_roi}%`}
-              gold
-            />
-
-            <InfoCard
-              title="Investment Status"
-              value="Open"
-              gold
-            />
-
-          </div>
-
-        </section>
-
-        {/* FUNDING PROGRESS */}
-
-        <section className="mt-10 border border-neutral-200 bg-white p-7 md:p-9">
-
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-
-            <div>
-
-              <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-neutral-400">
-                Capital Raised
-              </p>
-
-              <h2 className="mt-2 text-2xl font-semibold">
-                Funding Progress
-              </h2>
+              {property.description ? (
+                <p>{property.description}</p>
+              ) : (
+                <p>
+                  Detailed property information will be
+                  provided as part of the investment opportunity.
+                </p>
+              )}
 
             </div>
 
-            <p className="text-sm font-semibold text-neutral-600">
-              {Math.round(fundingPercentage)}% funded
+          </div>
+
+
+          {/* LOCATION */}
+
+          <div className="border-l border-neutral-200 pl-8">
+
+            <p className="text-xs font-bold uppercase tracking-[0.25em] text-neutral-500">
+              Location
+            </p>
+
+            <p className="mt-4 text-2xl font-semibold">
+              {property.city}
+            </p>
+
+            <p className="mt-1 text-neutral-500">
+              {property.country}
             </p>
 
           </div>
 
-          <div className="mt-7 h-2 bg-neutral-200">
+        </div>
 
-            <div
-              className="h-2 bg-[#b2945b] transition-all"
-              style={{
-                width: `${fundingPercentage}%`,
-              }}
-            />
+      </section>
 
-          </div>
 
-          <div className="mt-4 flex justify-between text-sm">
+      {/* KEY DETAILS */}
 
-            <span className="text-neutral-500">
-              Raised
-            </span>
+      <section className="border-y border-neutral-200 bg-white px-6 py-12 lg:px-8">
 
-            <span className="font-semibold">
-              ${Number(
-                property.amount_raised || 0
-              ).toLocaleString()}
-              {" "}
-              <span className="font-normal text-neutral-400">
-                / $
-                {Number(
-                  property.funding_goal || 0
-                ).toLocaleString()}
-              </span>
-            </span>
+        <div className="mx-auto grid max-w-7xl gap-px bg-neutral-200 sm:grid-cols-2 lg:grid-cols-4">
 
-          </div>
+          <InfoCard
+            title="Property Value"
+            value={`$${Number(
+              property.total_value || 0
+            ).toLocaleString()}`}
+          />
 
-        </section>
+          <InfoCard
+            title="Minimum Investment"
+            value={`$${Number(
+              property.minimum_investment || 0
+            ).toLocaleString()}`}
+          />
 
-        {/* INVESTMENT INFORMATION */}
+          <InfoCard
+            title="Expected ROI"
+            value={`${property.expected_roi || 0}%`}
+            highlight
+          />
 
-        <section className="mt-10 border border-neutral-200 bg-[#eeece6] p-7 md:p-9">
+          <InfoCard
+            title="Investors"
+            value={`${investorCount}`}
+            subtitle={
+              investorCount === 1
+                ? "Investor"
+                : "Investors"
+            }
+          />
 
-          <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-[#9c7b43]">
-            About This Opportunity
-          </p>
+        </div>
 
-          <h2 className="mt-3 text-2xl font-semibold">
-            Built for Long-Term Investors
-          </h2>
+      </section>
 
-          <p className="mt-5 max-w-3xl leading-7 text-neutral-600">
-            BlackStone provides investors with access to selected
-            real estate opportunities through a structured investment
-            experience. Review the property information, investment
-            requirements and projected returns before committing
-            capital.
-          </p>
 
-          <div className="mt-7 grid gap-4 sm:grid-cols-3">
+      {/* FUNDING */}
 
-            <Feature
-              number="01"
-              title="Selected"
-              text="Opportunities are presented through a structured marketplace."
-            />
+      {fundingGoal > 0 && (
 
-            <Feature
-              number="02"
-              title="Transparent"
-              text="Investment information is displayed before commitment."
-            />
+        <section className="px-6 pt-16 lg:px-8">
 
-            <Feature
-              number="03"
-              title="Trackable"
-              text="Investments can be monitored through your account."
-            />
+          <div className="mx-auto max-w-7xl">
 
-          </div>
+            <div className="border border-neutral-200 bg-white p-8">
 
-        </section>
+              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
 
-      </div>
+                <div>
 
-      {/* RIGHT COLUMN */}
+                  <p className="text-xs font-bold uppercase tracking-[0.25em] text-[#9b7a3f]">
+                    Opportunity Progress
+                  </p>
 
-      <aside>
+                  <h2 className="mt-3 text-2xl font-semibold">
+                    Funding progress
+                  </h2>
 
-        <div className="sticky top-8">
+                </div>
 
-          <section className="border border-neutral-200 bg-white shadow-xl">
-
-            {/* FORM HEADER */}
-
-            <div className="bg-black px-7 py-7 text-white">
-
-              <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-[#d7bd82]">
-                Start Investing
-              </p>
-
-              <h2 className="mt-3 text-2xl font-semibold">
-                Build Your Position
-              </h2>
-
-              <p className="mt-2 text-sm leading-6 text-white/50">
-                Begin with the minimum investment and review your
-                investment details before confirmation.
-              </p>
-
-            </div>
-
-            {/* FORM */}
-
-            <div className="p-7">
-
-              <div className="border border-neutral-200 bg-[#f8f7f3] p-5">
-
-                <p className="text-xs uppercase tracking-[0.18em] text-neutral-400">
-                  Minimum Investment
-                </p>
-
-                <p className="mt-2 text-3xl font-semibold">
-                  $
-                  {Number(
-                    property.minimum_investment || 0
-                  ).toLocaleString()}
+                <p className="text-sm font-bold">
+                  {Math.round(fundingPercentage)}% funded
                 </p>
 
               </div>
 
-              <div className="mt-7">
+              <div className="mt-6 h-2 bg-neutral-200">
 
-                <InvestmentForm
-                  property={{
-                    id: property.id,
-                    title: property.title,
-                    city: property.city,
-                    country: property.country,
-                    minimum_investment: Number(
-                      property.minimum_investment
-                    ),
-                    expected_roi: Number(
-                      property.expected_roi
-                    ),
-                    amount_raised: Number(
-                      property.amount_raised
-                    ),
+                <div
+                  className="h-full bg-[#c7a86b]"
+                  style={{
+                    width: `${fundingPercentage}%`,
                   }}
-                  userId={user.id}
                 />
 
               </div>
 
             </div>
 
-          </section>
+          </div>
 
-          <p className="mt-4 text-center text-xs leading-5 text-neutral-400">
-            Please review all investment terms before submitting.
+        </section>
+
+      )}
+
+
+      {/* INVESTMENT SECTION */}
+
+      <section className="px-6 py-20 lg:px-8">
+
+        <div className="mx-auto grid max-w-7xl gap-12 lg:grid-cols-[0.8fr_1.2fr]">
+
+          {/* LEFT INFORMATION */}
+
+          <div>
+
+            <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#9b7a3f]">
+              Invest with BlackStone
+            </p>
+
+            <h2 className="mt-5 text-4xl font-semibold leading-tight tracking-tight">
+              Start building your real estate portfolio.
+            </h2>
+
+            <p className="mt-6 text-base leading-7 text-neutral-600">
+              Review the investment details carefully before
+              committing capital. Your investment information
+              will be available through your BlackStone dashboard.
+            </p>
+
+
+            {/* INVESTOR COUNT */}
+
+            <div className="mt-8 border-l-2 border-[#c7a86b] pl-5">
+
+              <p className="text-2xl font-semibold">
+                {investorCount}
+              </p>
+
+              <p className="mt-1 text-sm text-neutral-500">
+                {investorCount === 1
+                  ? "investor currently participating"
+                  : "investors currently participating"}
+              </p>
+
+            </div>
+
+
+            {/* IMPORTANT INFORMATION */}
+
+            <div className="mt-10 border-t border-neutral-200 pt-8">
+
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-neutral-500">
+                Before you invest
+              </p>
+
+              <ul className="mt-5 space-y-3 text-sm leading-6 text-neutral-600">
+
+                <li className="flex gap-3">
+                  <span className="text-[#9b7a3f]">01</span>
+                  Review the property information.
+                </li>
+
+                <li className="flex gap-3">
+                  <span className="text-[#9b7a3f]">02</span>
+                  Confirm the minimum investment amount.
+                </li>
+
+                <li className="flex gap-3">
+                  <span className="text-[#9b7a3f]">03</span>
+                  Review the applicable investment terms.
+                </li>
+
+                <li className="flex gap-3">
+                  <span className="text-[#9b7a3f]">04</span>
+                  Confirm your investment before submitting.
+                </li>
+
+              </ul>
+
+            </div>
+
+          </div>
+
+
+          {/* INVESTMENT FORM */}
+
+          <div className="border border-neutral-200 bg-white p-8 shadow-sm sm:p-10">
+
+            <div className="border-b border-neutral-200 pb-7">
+
+              <p className="text-xs font-bold uppercase tracking-[0.25em] text-[#9b7a3f]">
+                Investment Details
+              </p>
+
+              <h3 className="mt-3 text-2xl font-semibold">
+                Start your investment
+              </h3>
+
+              <p className="mt-2 text-sm text-neutral-500">
+                Minimum investment:{" "}
+                <strong className="text-neutral-900">
+                  $
+                  {Number(
+                    property.minimum_investment || 0
+                  ).toLocaleString()}
+                </strong>
+              </p>
+
+            </div>
+
+
+            <div className="mt-8">
+
+              <InvestmentForm
+                property={{
+                  id: property.id,
+                  title: property.title,
+                  city: property.city,
+                  country: property.country,
+                  minimum_investment: Number(
+                    property.minimum_investment
+                  ),
+                  expected_roi: Number(
+                    property.expected_roi
+                  ),
+                  amount_raised: Number(
+                    property.amount_raised
+                  ),
+                }}
+                userId={user.id}
+              />
+
+            </div>
+
+          </div>
+
+        </div>
+
+      </section>
+
+
+      {/* DISCLAIMER */}
+
+      <section className="border-t border-neutral-200 bg-[#eeece5] px-6 py-12 lg:px-8">
+
+        <div className="mx-auto max-w-7xl">
+
+          <p className="text-xs font-bold uppercase tracking-[0.25em] text-neutral-500">
+            Important Information
+          </p>
+
+          <p className="mt-4 max-w-4xl text-sm leading-7 text-neutral-500">
+            Investment opportunities involve risk and returns are
+            not guaranteed. Please review all available information
+            and applicable investment terms before committing funds.
           </p>
 
         </div>
 
-      </aside>
+      </section>
 
-    </div>
-
-  </div>
-
-  {/* FOOTER STRIP */}
-
-  <div className="border-t border-neutral-200 bg-white">
-
-    <div className="mx-auto max-w-7xl px-6 py-7 md:px-10">
-
-      <div className="flex flex-col gap-3 text-xs text-neutral-400 sm:flex-row sm:items-center sm:justify-between">
-
-        <p>
-          BLACKSTONE
-        </p>
-
-        <p>
-          Global Real Estate Investment
-        </p>
-
-      </div>
-
-    </div>
-
-  </div>
-
-</main>
-
-);
+    </main>
+  );
 }
+
 
 function InfoCard({
-title,
-value,
-gold = false,
+  title,
+  value,
+  subtitle,
+  highlight = false,
 }: {
-title: string;
-value: string;
-gold?: boolean;
+  title: string;
+  value: string;
+  subtitle?: string;
+  highlight?: boolean;
 }) {
-return (
-<div className="bg-white p-7">
+  return (
+    <div className="bg-white p-7">
 
-  <p className="text-xs uppercase tracking-[0.16em] text-neutral-400">
-    {title}
-  </p>
+      <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-neutral-500">
+        {title}
+      </p>
 
-  <p
-    className={`mt-3 text-2xl font-semibold ${
-      gold ? "text-[#9c7b43]" : "text-neutral-900"
-    }`}
-  >
-    {value}
-  </p>
+      <p
+        className={`mt-3 text-2xl font-semibold ${
+          highlight
+            ? "text-[#9b7a3f]"
+            : "text-neutral-950"
+        }`}
+      >
+        {value}
+      </p>
 
-</div>
+      {subtitle && (
+        <p className="mt-1 text-xs text-neutral-500">
+          {subtitle}
+        </p>
+      )}
 
-);
-}
-
-function Feature({
-number,
-title,
-text,
-}: {
-number: string;
-title: string;
-text: string;
-}) {
-return (
-<div className="border border-neutral-200 bg-white p-5">
-
-  <p className="text-xs font-bold tracking-[0.2em] text-[#b2945b]">
-    {number}
-  </p>
-
-  <h3 className="mt-4 font-semibold">
-    {title}
-  </h3>
-
-  <p className="mt-2 text-sm leading-6 text-neutral-500">
-    {text}
-  </p>
-
-</div>
-
-);
+    </div>
+  );
 }

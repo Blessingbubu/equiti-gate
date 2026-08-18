@@ -6,1125 +6,1047 @@ import { settleCompletedInvestments } from "@/lib/investment/settleInvestment";
 
 
 
-function Card({
-  title,
+function StatCard({
+  label,
   value,
+  accent = false,
 }: {
-  title:string;
-  value:string | number;
+  label: string;
+  value: string | number;
+  accent?: boolean;
 }) {
-
   return (
-
-    <div className="rounded-2xl bg-white p-6 shadow">
-
-      <p className="text-sm text-gray-500">
-        {title}
+    <div
+      className={`
+        border
+        border-neutral-200
+        bg-white
+        p-6
+        shadow-sm
+        transition
+        hover:-translate-y-0.5
+        hover:shadow-lg
+        ${accent ? "border-[#c7a86b]/40" : ""}
+      `}
+    >
+      <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-neutral-400">
+        {label}
       </p>
 
-
-      <p className="mt-2 text-2xl font-bold text-gray-900">
+      <p
+        className={`
+          mt-3
+          text-2xl
+          font-semibold
+          tracking-tight
+          ${accent ? "text-[#9b7a3f]" : "text-neutral-950"}
+        `}
+      >
         {value}
       </p>
-
     </div>
-
   );
-
 }
 
 
 
+function StatusBadge({
+  status,
+}: {
+  status: string;
+}) {
+  const normalized = status?.toLowerCase();
+
+  const active =
+    normalized === "active" ||
+    normalized === "approved";
+
+  const completed =
+    normalized === "completed" ||
+    normalized === "matured";
+
+  return (
+    <span
+      className={`
+        inline-flex
+        items-center
+        border
+        px-3
+        py-1.5
+        text-[10px]
+        font-bold
+        uppercase
+        tracking-[0.15em]
+        ${
+          completed
+            ? "border-neutral-200 bg-neutral-100 text-neutral-600"
+            : active
+              ? "border-[#c7a86b]/40 bg-[#f8f3e8] text-[#8d6c32]"
+              : "border-neutral-200 bg-neutral-50 text-neutral-500"
+        }
+      `}
+    >
+      <span
+        className={`
+          mr-2
+          h-1.5
+          w-1.5
+          rounded-full
+          ${
+            completed
+              ? "bg-neutral-400"
+              : active
+                ? "bg-[#c7a86b]"
+                : "bg-neutral-300"
+          }
+        `}
+      />
+
+      {status}
+    </span>
+  );
+}
 
 
-export default async function DashboardPage(){
 
-
-  const supabase =
-    await createClient();
-
-
+export default async function DashboardPage() {
+  const supabase = await createClient();
 
 
 
   const {
-    data:{
-      user
-    }
-  } =
-  await supabase.auth.getUser();
+    data: {
+      user,
+    },
+  } = await supabase.auth.getUser();
 
 
 
-
-
-  if(!user){
-
+  if (!user) {
     redirect("/login");
-
   }
 
 
 
+  /*
+    BLACKSTONE INVESTMENT ENGINE
 
+    Keep the existing maturity and settlement
+    logic untouched.
+  */
 
-  console.log(
-  "RUNNING INVESTMENT ENGINE"
-);
+  await checkInvestmentMaturity(user.id);
 
-
-await checkInvestmentMaturity(
-  user.id
-);
-
-
-console.log(
-  "MATURITY CHECK FINISHED"
-);
-
-
-await settleCompletedInvestments(
-  user.id
-);
-
-
-console.log(
-  "SETTLEMENT CHECK FINISHED"
-);
-
-
-
+  await settleCompletedInvestments(user.id);
 
 
 
   const {
-    data:profile
-  } =
-  await supabase
-
+    data: profile,
+  } = await supabase
     .from("profiles")
-
     .select("*")
-
-    .eq(
-      "id",
-      user.id
-    )
-
+    .eq("id", user.id)
     .single();
 
 
 
-
-
-
-
   const {
-    data:investments
-  } =
-  await supabase
-
+    data: investments,
+  } = await supabase
     .from("investments")
-
     .select("*")
-
-    .eq(
-      "user_id",
-      user.id
-    )
-
-    .order(
-      "created_at",
-      {
-        ascending:false
-      }
-    );
-
-
-
-
+    .eq("user_id", user.id)
+    .order("created_at", {
+      ascending: false,
+    });
 
 
 
   const {
-    data:wallet
-  } =
-  await supabase
-
+    data: wallet,
+  } = await supabase
     .from("wallets")
-
     .select("*")
-
-    .eq(
-      "user_id",
-      user.id
-    )
-
+    .eq("user_id", user.id)
     .single();
 
 
 
-
-
-
-
   const {
-    data:transactions
-  } =
-  await supabase
-
+    data: transactions,
+  } = await supabase
     .from("transactions")
-
     .select("*")
-
-    .eq(
-      "user_id",
-      user.id
-    )
-
-    .order(
-      "created_at",
-      {
-        ascending:false
-      }
-    )
-
+    .eq("user_id", user.id)
+    .order("created_at", {
+      ascending: false,
+    })
     .limit(5);
 
 
 
-
-
-
-
-
-
   const totalInvested =
-
     investments?.reduce(
-
-      (total,item)=>
-
+      (total, item) =>
         total +
-        Number(
-          item.amount || 0
-        ),
-
+        Number(item.amount || 0),
       0
-
     ) || 0;
-
-
-
-
 
 
 
   const activeInvestments =
-
     investments?.filter(
-
-      item =>
-      item.status === "Active"
-
+      (item) =>
+        item.status === "Active"
     ).length || 0;
 
 
 
-
-
-
-
-  const portfolioValue =
-
-    totalInvested;
-
-
-
-
-
-
-
   const expectedProfit =
-
     investments?.reduce(
-
-      (total,item)=>
-
+      (total, item) =>
         total +
-
         Number(
           item.total_expected_profit || 0
         ),
-
       0
-
     ) || 0;
-
-
-
-
 
 
 
   const totalProfitPaid =
-
     investments?.reduce(
-
-      (total,item)=>
-
+      (total, item) =>
         total +
-
         Number(
           item.profit_paid || 0
         ),
-
       0
-
     ) || 0;
-
-
-
-
 
 
 
   const weeklyIncome =
-
     investments?.reduce(
-
-      (total,item)=>
-
+      (total, item) =>
         total +
-
         Number(
           item.weekly_profit || 0
         ),
-
       0
-
     ) || 0;
 
 
 
+  return (
+    <main className="min-h-screen bg-[#f7f6f2] text-neutral-950">
 
+      <div className="mx-auto max-w-7xl px-5 py-8 sm:px-6 lg:px-8">
 
 
 
-return (
+        {/* HEADER */}
 
-<main className="min-h-screen bg-gray-50">
+        <section
+          className="
+            relative
+            overflow-hidden
+            bg-neutral-950
+            px-7
+            py-10
+            text-white
+            shadow-xl
+            sm:px-10
+            sm:py-12
+          "
+        >
 
-<div className="mx-auto max-w-7xl space-y-8">
+          <div
+            className="
+              absolute
+              right-0
+              top-0
+              h-48
+              w-48
+              rounded-full
+              bg-[#c7a86b]/10
+              blur-3xl
+            "
+          />
 
 
 
-<section className="
-overflow-hidden
-rounded-3xl
-bg-gradient-to-r
-from-emerald-950
-via-emerald-900
-to-emerald-700
-p-10
-text-white
-shadow-xl
-">
+          <div className="relative z-10">
 
+            <div className="flex flex-col justify-between gap-8 lg:flex-row lg:items-end">
 
-<div className="
-flex
-flex-col
-gap-8
-lg:flex-row
-lg:items-end
-lg:justify-between
-">
+              <div>
 
+                <div className="mb-5 flex items-center gap-3">
 
-<div>
+                  <span className="h-px w-10 bg-[#c7a86b]" />
 
+                  <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-[#d8bd83]">
+                    BlackStone Investor Portal
+                  </p>
 
-<p className="
-mb-3
-text-xs
-font-semibold
-uppercase
-tracking-[0.35em]
-text-emerald-200/80
-">
+                </div>
 
-Investor Dashboard
 
-</p>
 
+                <h1
+                  className="
+                    text-3xl
+                    font-semibold
+                    tracking-[-0.03em]
+                    sm:text-5xl
+                  "
+                >
+                  Welcome,{" "}
+                  {profile?.full_name || "Investor"}
+                </h1>
 
 
-<h1 className="
-text-4xl
-font-black
-sm:text-5xl
-">
 
-Welcome,
-{profile?.full_name || "Investor"}
+                <p className="mt-4 max-w-2xl text-sm leading-7 text-white/55 sm:text-base">
+                  Monitor your real estate portfolio,
+                  investment performance and available
+                  opportunities from one place.
+                </p>
 
-</h1>
+              </div>
 
 
 
-<p className="
-mt-4
-max-w-2xl
-text-lg
-text-emerald-100
-">
+              <div className="flex flex-wrap gap-3">
 
-Track your real estate portfolio,
-weekly returns and locked capital.
+                <Link
+                  href="/properties"
+                  className="
+                    bg-[#c7a86b]
+                    px-6
+                    py-3
+                    text-xs
+                    font-bold
+                    uppercase
+                    tracking-wider
+                    text-black
+                    transition
+                    hover:bg-[#d8bd83]
+                  "
+                >
+                  Explore Properties
+                </Link>
 
-</p>
+              </div>
 
+            </div>
 
 
 
-<div className="mt-6 flex gap-4">
+            <div
+              className="
+                mt-10
+                grid
+                border-t
+                border-white/10
+                pt-7
+                sm:grid-cols-3
+              "
+            >
 
+              <div className="border-white/10 sm:border-r sm:px-6 sm:first:pl-0">
 
-<Link
+                <p className="text-[10px] uppercase tracking-[0.2em] text-white/35">
+                  Portfolio
+                </p>
 
-href="/properties"
+                <p className="mt-2 text-lg font-semibold">
+                  ${totalInvested.toFixed(2)}
+                </p>
 
-className="
-rounded-xl
-bg-emerald-600
-px-6
-py-3
-font-semibold
-"
+              </div>
 
->
 
-Explore Properties
 
-</Link>
+              <div className="mt-5 border-white/10 sm:mt-0 sm:border-r sm:px-6">
 
+                <p className="text-[10px] uppercase tracking-[0.2em] text-white/35">
+                  Active Positions
+                </p>
 
+                <p className="mt-2 text-lg font-semibold">
+                  {activeInvestments}
+                </p>
 
-</div>
+              </div>
 
 
-</div>
 
+              <div className="mt-5 sm:mt-0 sm:px-6 sm:last:pr-0">
 
-</div>
+                <p className="text-[10px] uppercase tracking-[0.2em] text-white/35">
+                  Expected Returns
+                </p>
 
+                <p className="mt-2 text-lg font-semibold text-[#d8bd83]">
+                  ${expectedProfit.toFixed(2)}
+                </p>
 
-</section>
+              </div>
 
+            </div>
 
+          </div>
 
+        </section>
 
-<section className="
-grid
-gap-6
-md:grid-cols-3
-lg:grid-cols-6
-">
 
 
-<Card
+        {/* PORTFOLIO SNAPSHOT */}
 
-title="Wallet Balance"
+        <section className="mt-6">
 
-value={`$${Number(wallet?.balance || 0).toFixed(2)}`}
+          <div className="mb-4">
 
-/>
+            <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-[#9b7a3f]">
+              Portfolio Overview
+            </p>
 
+            <h2 className="mt-2 text-2xl font-semibold tracking-tight">
+              Your financial position
+            </h2>
 
-<Card
+          </div>
 
-title="Total Invested"
 
-value={`$${totalInvested.toFixed(2)}`}
 
-/>
+          <div
+            className="
+              grid
+              gap-4
+              sm:grid-cols-2
+              lg:grid-cols-3
+              xl:grid-cols-6
+            "
+          >
 
+            <StatCard
+              label="Wallet Balance"
+              value={`$${Number(
+                wallet?.balance || 0
+              ).toFixed(2)}`}
+            />
 
-<Card
 
-title="Active Investments"
 
-value={activeInvestments}
+            <StatCard
+              label="Total Invested"
+              value={`$${totalInvested.toFixed(2)}`}
+              accent
+            />
 
-/>
 
 
-<Card
+            <StatCard
+              label="Active Investments"
+              value={activeInvestments}
+            />
 
-title="Portfolio Value"
 
-value={`$${portfolioValue.toFixed(2)}`}
 
-/>
+            <StatCard
+              label="Portfolio Value"
+              value={`$${totalInvested.toFixed(2)}`}
+            />
 
 
-<Card
 
-title="Expected Profit"
+            <StatCard
+              label="Expected Profit"
+              value={`$${expectedProfit.toFixed(2)}`}
+              accent
+            />
 
-value={`$${expectedProfit.toFixed(2)}`}
 
-/>
 
+            <StatCard
+              label="Weekly Income"
+              value={`$${weeklyIncome.toFixed(2)}`}
+            />
 
-<Card
+          </div>
 
-title="Weekly Profit"
+        </section>
 
-value={`$${weeklyIncome.toFixed(2)}`}
 
-/>
 
+        {/* QUICK ACTIONS */}
 
-</section>
+        <section className="mt-8">
 
+          <div className="grid gap-4 md:grid-cols-3">
 
+            <Link
+              href="/deposit"
+              className="
+                group
+                border
+                border-neutral-200
+                bg-white
+                p-6
+                transition
+                hover:border-[#c7a86b]
+                hover:shadow-lg
+              "
+            >
 
+              <div className="flex items-center justify-between">
 
+                <div>
 
+                  <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-neutral-400">
+                    Funding
+                  </p>
 
+                  <h3 className="mt-2 text-lg font-semibold">
+                    Deposit Funds
+                  </h3>
 
+                </div>
 
+                <span className="text-xl text-[#9b7a3f]">
+                  ↑
+                </span>
 
-<section className="
-grid
-gap-5
-md:grid-cols-3
-">
+              </div>
 
+              <p className="mt-4 text-sm text-neutral-500">
+                Add funds to your BlackStone wallet.
+              </p>
 
-<Link
+            </Link>
 
-href="/deposit"
 
-className="
-rounded-xl
-bg-emerald-700
-p-5
-text-center
-text-white
-shadow
-"
 
->
+            <Link
+              href="/withdraw"
+              className="
+                group
+                border
+                border-neutral-200
+                bg-white
+                p-6
+                transition
+                hover:border-[#c7a86b]
+                hover:shadow-lg
+              "
+            >
 
-⬆ Deposit Funds
+              <div className="flex items-center justify-between">
 
-</Link>
+                <div>
 
+                  <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-neutral-400">
+                    Liquidity
+                  </p>
 
+                  <h3 className="mt-2 text-lg font-semibold">
+                    Withdraw Funds
+                  </h3>
 
+                </div>
 
+                <span className="text-xl text-[#9b7a3f]">
+                  ↓
+                </span>
 
-<Link
+              </div>
 
-href="/withdraw"
+              <p className="mt-4 text-sm text-neutral-500">
+                Manage your available withdrawals.
+              </p>
 
-className="
-rounded-xl
-bg-white
-p-5
-text-center
-shadow
-"
+            </Link>
 
->
 
-⬇ Withdraw Profits
 
-</Link>
+            <Link
+              href="/properties"
+              className="
+                group
+                bg-neutral-950
+                p-6
+                text-white
+                transition
+                hover:bg-neutral-800
+              "
+            >
 
+              <div className="flex items-center justify-between">
 
+                <div>
 
+                  <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/40">
+                    Opportunities
+                  </p>
 
+                  <h3 className="mt-2 text-lg font-semibold">
+                    Explore Properties
+                  </h3>
 
-<Link
+                </div>
 
-href="/properties"
+                <span className="text-xl text-[#d8bd83]">
+                  →
+                </span>
 
-className="
-rounded-xl
-bg-white
-p-5
-text-center
-shadow
-"
+              </div>
 
->
+              <p className="mt-4 text-sm text-white/45">
+                Discover available real estate opportunities.
+              </p>
 
-🏢 Explore Properties
+            </Link>
 
-</Link>
+          </div>
 
+        </section>
 
 
-</section>
 
+        {/* INVESTMENTS */}
 
+        <section className="mt-10">
 
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
 
+            <div>
 
+              <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-[#9b7a3f]">
+                Portfolio Holdings
+              </p>
 
+              <h2 className="mt-2 text-3xl font-semibold tracking-tight">
+                My Investments
+              </h2>
 
+            </div>
 
 
-<section className="
-rounded-xl
-bg-white
-p-8
-shadow
-">
 
+            <Link
+              href="/investments"
+              className="
+                text-sm
+                font-bold
+                underline
+                decoration-[#c7a86b]
+                decoration-2
+                underline-offset-8
+              "
+            >
+              View all →
+            </Link>
 
-<div className="
-flex
-justify-between
-">
+          </div>
 
 
-<h2 className="
-text-2xl
-font-bold
-">
 
-My Investments
+          <div className="mt-6 space-y-5">
 
-</h2>
+            {investments && investments.length > 0 ? (
 
+              investments.slice(0, 3).map((investment) => (
 
+                <article
+                  key={investment.id}
+                  className="
+                    overflow-hidden
+                    border
+                    border-neutral-200
+                    bg-white
+                    shadow-sm
+                    transition
+                    hover:shadow-lg
+                  "
+                >
 
-<Link
+                  <div className="border-b border-neutral-200 bg-[#faf9f6] px-6 py-5 sm:px-8">
 
-href="/investments"
+                    <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
 
-className="
-text-emerald-700
-"
+                      <div>
 
->
+                        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-neutral-400">
+                          Real Estate Position
+                        </p>
 
-View All
+                        <h3 className="mt-2 text-xl font-semibold tracking-tight">
+                          {investment.property_name}
+                        </h3>
 
-</Link>
+                        <p className="mt-1 text-sm text-neutral-500">
+                          {investment.location}
+                        </p>
 
+                      </div>
 
-</div>
 
 
+                      <StatusBadge
+                        status={investment.status}
+                      />
 
+                    </div>
 
+                  </div>
 
 
 
+                  <div className="px-6 py-6 sm:px-8">
 
-<div className="
-mt-6
-space-y-5
-">
+                    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
 
+                      <div>
 
-{
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                          Investment
+                        </p>
 
-investments &&
-investments.length > 0
+                        <p className="mt-2 text-lg font-semibold">
+                          $
+                          {Number(
+                            investment.amount || 0
+                          ).toFixed(2)}
+                        </p>
 
-?
+                      </div>
 
-investments.slice(0,3).map((investment)=>(
 
 
+                      <div>
 
-<div
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                          Investment Plan
+                        </p>
 
-key={investment.id}
+                        <p className="mt-2 text-lg font-semibold">
+                          {investment.investment_plan || "—"}
+                        </p>
 
-className="
-rounded-xl
-border
-p-6
-"
+                      </div>
 
->
 
 
-<div className="
-flex
-justify-between
-items-start
-">
+                      <div>
 
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                          Monthly ROI
+                        </p>
 
-<div>
+                        <p className="mt-2 text-lg font-semibold text-[#9b7a3f]">
+                          {investment.monthly_roi || 0}%
+                        </p>
 
+                      </div>
 
-<h3 className="
-text-xl
-font-bold
-">
 
-{investment.property_name}
 
-</h3>
+                      <div>
 
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                          Weekly Profit
+                        </p>
 
+                        <p className="mt-2 text-lg font-semibold">
+                          $
+                          {Number(
+                            investment.weekly_profit || 0
+                          ).toFixed(2)}
+                        </p>
 
-<p className="
-mt-2
-text-gray-500
-">
+                      </div>
 
-📍 {investment.location}
+                    </div>
 
-</p>
 
 
-</div>
+                    <div
+                      className="
+                        mt-7
+                        grid
+                        gap-6
+                        border-t
+                        border-neutral-200
+                        pt-6
+                        sm:grid-cols-2
+                        lg:grid-cols-4
+                      "
+                    >
 
+                      <div>
 
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                          Profit Received
+                        </p>
 
+                        <p className="mt-2 font-semibold text-[#9b7a3f]">
+                          $
+                          {Number(
+                            investment.profit_paid || 0
+                          ).toFixed(2)}
+                        </p>
 
-<span className="
-rounded-full
-bg-emerald-100
-px-4
-py-1
-text-sm
-font-semibold
-text-emerald-700
-">
+                      </div>
 
-{investment.status}
 
-</span>
 
+                      <div>
 
-</div>
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                          Expected Profit
+                        </p>
 
+                        <p className="mt-2 font-semibold">
+                          $
+                          {Number(
+                            investment.total_expected_profit || 0
+                          ).toFixed(2)}
+                        </p>
 
+                      </div>
 
 
 
+                      <div>
 
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                          Principal
+                        </p>
 
+                        <p className="mt-2 font-semibold">
+                          {investment.principal_status || "—"}
+                        </p>
 
-<div className="
-mt-6
-grid
-gap-5
-md:grid-cols-4
-">
+                      </div>
 
 
-<div>
 
-<p className="text-gray-500">
+                      <div>
 
-Investment
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                          Next Payment
+                        </p>
 
-</p>
+                        <p className="mt-2 font-semibold">
 
+                          {investment.next_profit_date
+                            ? new Date(
+                                investment.next_profit_date
+                              ).toLocaleDateString()
+                            : "N/A"}
 
-<strong>
+                        </p>
 
-${Number(
-investment.amount || 0
-).toFixed(2)}
+                      </div>
 
-</strong>
+                    </div>
 
-</div>
 
 
+                    <div className="mt-7 flex justify-end">
 
+                      <Link
+                        href={`/investments/${investment.id}`}
+                        className="
+                          bg-neutral-950
+                          px-6
+                          py-3
+                          text-xs
+                          font-bold
+                          uppercase
+                          tracking-wider
+                          text-white
+                          transition
+                          hover:bg-neutral-800
+                        "
+                      >
+                        View Investment
+                      </Link>
 
+                    </div>
 
+                  </div>
 
-<div>
+                </article>
 
-<p className="text-gray-500">
+              ))
 
-Plan
+            ) : (
 
-</p>
+              <div
+                className="
+                  border
+                  border-dashed
+                  border-neutral-300
+                  bg-white
+                  px-6
+                  py-20
+                  text-center
+                "
+              >
 
+                <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-neutral-400">
+                  Portfolio empty
+                </p>
 
-<strong>
+                <h3 className="mt-3 text-2xl font-semibold">
+                  No investments yet
+                </h3>
 
-{investment.investment_plan}
+                <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-neutral-500">
+                  Explore available BlackStone properties
+                  and begin building your real estate portfolio.
+                </p>
 
-</strong>
+                <Link
+                  href="/properties"
+                  className="
+                    mt-7
+                    inline-block
+                    bg-neutral-950
+                    px-7
+                    py-3
+                    text-xs
+                    font-bold
+                    uppercase
+                    tracking-wider
+                    text-white
+                  "
+                >
+                  Explore Properties
+                </Link>
 
+              </div>
 
-</div>
+            )}
 
+          </div>
 
+        </section>
 
 
 
+        {/* RECENT ACTIVITY */}
 
-<div>
+        <section className="mt-10">
 
-<p className="text-gray-500">
+          <div className="border border-neutral-200 bg-white p-6 shadow-sm sm:p-8">
 
-Monthly ROI
+            <div className="flex items-end justify-between">
 
-</p>
+              <div>
 
+                <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-[#9b7a3f]">
+                  Account Activity
+                </p>
 
-<strong className="text-emerald-700">
+                <h2 className="mt-2 text-2xl font-semibold">
+                  Recent Transactions
+                </h2>
 
-{investment.monthly_roi}%
+              </div>
 
-</strong>
+            </div>
 
 
-</div>
 
+            <div className="mt-6 divide-y divide-neutral-200">
 
+              {transactions?.length ? (
 
+                transactions.map((transaction) => (
 
+                  <div
+                    key={transaction.id}
+                    className="
+                      flex
+                      flex-col
+                      gap-2
+                      py-5
+                      sm:flex-row
+                      sm:items-center
+                      sm:justify-between
+                    "
+                  >
 
+                    <div>
 
-<div>
+                      <p className="font-semibold">
+                        {transaction.description ||
+                          transaction.type}
+                      </p>
 
-<p className="text-gray-500">
+                      <p className="mt-1 text-xs text-neutral-400">
+                        {new Date(
+                          transaction.created_at
+                        ).toLocaleDateString()}
+                      </p>
 
-Weekly Profit
+                    </div>
 
-</p>
 
 
-<strong>
+                    <p className="font-semibold">
+                      $
+                      {Number(
+                        transaction.amount || 0
+                      ).toFixed(2)}
+                    </p>
 
-${Number(
-investment.weekly_profit || 0
-).toFixed(2)}
+                  </div>
 
-</strong>
+                ))
 
+              ) : (
 
-</div>
+                <p className="py-8 text-sm text-neutral-500">
+                  No recent activity.
+                </p>
 
+              )}
 
-</div>
+            </div>
 
+          </div>
 
+        </section>
 
 
 
+        {/* FOOTER */}
 
+        <footer className="mt-12 border-t border-neutral-200 py-8">
 
+          <div className="flex flex-col justify-between gap-3 text-xs text-neutral-400 sm:flex-row">
 
+            <p className="font-bold uppercase tracking-[0.2em] text-neutral-500">
+              BlackStone
+            </p>
 
-<div className="
-mt-5
-grid
-gap-5
-md:grid-cols-4
-">
+            <p>
+              Real Estate Investment Platform
+            </p>
 
+          </div>
 
-<div>
+        </footer>
 
-<p className="text-gray-500">
+      </div>
 
-Profit Received
-
-</p>
-
-
-<strong className="text-emerald-700">
-
-$
-{Number(
-investment.profit_paid || 0
-).toFixed(2)}
-
-</strong>
-
-
-</div>
-
-
-
-
-
-<div>
-
-<p className="text-gray-500">
-
-Total Expected Profit
-
-</p>
-
-
-<strong>
-
-$
-{Number(
-investment.total_expected_profit || 0
-).toFixed(2)}
-
-</strong>
-
-
-</div>
-
-
-
-
-
-
-<div>
-
-<p className="text-gray-500">
-
-Principal Status
-
-</p>
-
-
-<strong>
-
-🔒 {investment.principal_status}
-
-</strong>
-
-
-</div>
-
-
-
-
-
-
-<div>
-
-<p className="text-gray-500">
-
-Next Payment
-
-</p>
-
-
-<strong>
-
-{
-
-investment.next_profit_date
-
-?
-
-new Date(
-investment.next_profit_date
-).toLocaleDateString()
-
-:
-
-"N/A"
-
-}
-
-</strong>
-
-
-</div>
-
-
-</div>
-
-
-
-
-
-
-
-
-<Link
-
-href={`/investments/${investment.id}`}
-
-className="
-mt-6
-inline-block
-rounded-lg
-bg-emerald-700
-px-5
-py-2
-text-white
-"
-
->
-
-View Details
-
-</Link>
-
-
-
-</div>
-
-
-
-))
-
-
-:
-
-<p className="text-gray-500">
-
-No investments yet.
-
-</p>
-
-
-}
-
-
-</div>
-
-
-</section>
-
-
-
-
-
-
-
-
-
-<section className="
-rounded-xl
-bg-white
-p-8
-shadow
-">
-
-
-<h2 className="
-text-2xl
-font-bold
-">
-
-Recent Activity
-
-</h2>
-
-
-
-
-
-<div className="
-mt-5
-space-y-4
-">
-
-
-{
-
-transactions?.length
-
-?
-
-transactions.map((transaction)=>(
-
-
-<div
-
-key={transaction.id}
-
-className="
-flex
-justify-between
-border-b
-pb-3
-"
-
->
-
-
-<div>
-
-
-<p className="font-semibold">
-
-{transaction.description || transaction.type}
-
-</p>
-
-
-<p className="text-sm text-gray-500">
-
-{
-new Date(
-transaction.created_at
-).toLocaleDateString()
-}
-
-</p>
-
-
-</div>
-
-
-
-
-<strong>
-
-$
-{Number(
-transaction.amount || 0
-).toFixed(2)}
-
-</strong>
-
-
-
-</div>
-
-
-))
-
-
-:
-
-<p className="text-gray-500">
-
-No recent activity.
-
-</p>
-
-
-}
-
-
-</div>
-
-
-
-</section>
-
-
-
-
-
-</div>
-
-</main>
-
-);
-
-
+    </main>
+  );
 }

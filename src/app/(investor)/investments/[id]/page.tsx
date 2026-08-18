@@ -2,7 +2,6 @@ import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 
-
 export default async function InvestmentDetailsPage({
   params,
 }: {
@@ -10,547 +9,353 @@ export default async function InvestmentDetailsPage({
     id: string;
   }>;
 }) {
-
-
   const { id } = await params;
-
 
   const supabase = await createClient();
 
-
-
   const {
-    data:{
-      user,
-    },
-  } =
-  await supabase.auth.getUser();
+    data: { user },
+  } = await supabase.auth.getUser();
 
-
-
-  if(!user){
-
+  if (!user) {
     redirect("/login");
-
   }
 
-
-
-
-
-  const {
-    data:investment,
-    error,
-  } =
-  await supabase
+  const { data: investment, error } = await supabase
     .from("investments")
     .select("*")
-    .eq(
-      "id",
-      id
-    )
+    .eq("id", id)
+    .eq("user_id", user.id)
     .single();
 
-
-
-
-
-  if(
-    error ||
-    !investment
-  ){
-
+  if (error || !investment) {
     return (
-
-      <main className="min-h-screen bg-gray-50 p-10">
-
-
-        <div className="rounded-xl bg-white p-8 shadow">
-
-
-          <h1 className="text-3xl font-bold text-red-600">
-
-            Investment Not Found
-
-          </h1>
-
-
-
-          <p className="mt-5 font-semibold">
-
-            Investment ID:
-
-          </p>
-
-
-          <pre className="mt-2 rounded bg-gray-100 p-4">
-
-            {id}
-
-          </pre>
-
-
-
-
-          <p className="mt-5 font-semibold">
-
-            Supabase Error:
-
-          </p>
-
-
-
-          <pre className="mt-2 rounded bg-gray-100 p-4">
-
-            {JSON.stringify(
-              error,
-              null,
-              2
-            )}
-
-          </pre>
-
-
-
-
+      <main className="min-h-screen bg-[#f7f6f2] px-6 py-12 text-neutral-950 lg:px-8">
+        <div className="mx-auto max-w-4xl">
           <Link
-
             href="/dashboard"
-
-            className="mt-6 inline-block text-emerald-700"
-
+            className="text-sm font-bold text-[#9b7a3f]"
           >
-
             ← Back to Dashboard
-
           </Link>
 
+          <div className="mt-8 border border-neutral-200 bg-white p-10 shadow-sm">
+            <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#9b7a3f]">
+              BlackStone
+            </p>
 
+            <h1 className="mt-4 text-3xl font-semibold">
+              Investment Not Found
+            </h1>
 
+            <p className="mt-4 text-neutral-500">
+              We could not find this investment in your portfolio.
+            </p>
+          </div>
         </div>
-
-
       </main>
+    );
+  }
 
+  let daysPassed = 0;
+
+  if (investment.start_date) {
+    const startDate = new Date(investment.start_date);
+    const today = new Date();
+
+    daysPassed = Math.floor(
+      (today.getTime() - startDate.getTime()) /
+        (1000 * 60 * 60 * 24)
     );
 
-  }
-
-
-
-
-
-
-
-  let earned = 0;
-  let daysPassed = 0;
-  let daysRemaining = 0;
-
-
-
-
-  if(
-    investment.status === "Active" &&
-    investment.start_date
-  ){
-
-
-    const startDate =
-      new Date(
-        investment.start_date
-      );
-
-
-    const today =
-      new Date();
-
-
-
-    daysPassed =
-      Math.floor(
-        (
-          today.getTime()
-          -
-          startDate.getTime()
-        )
-        /
-        (1000 * 60 * 60 * 24)
-      );
-
-
-
-    if(daysPassed < 0){
-
+    if (daysPassed < 0) {
       daysPassed = 0;
-
     }
-
-
-
-    earned =
-      Math.min(
-
-        daysPassed *
-        Number(
-          investment.daily_profit || 0
-        ),
-
-
-        Number(
-          investment.total_return || 0
-        )
-        -
-        Number(
-          investment.amount
-        )
-
-      );
-
-
-
-
-
-    daysRemaining =
-      Math.max(
-
-        Number(
-          investment.duration_days || 0
-        )
-        -
-        daysPassed,
-
-        0
-
-      );
-
-
   }
 
+  const durationDays = Number(
+    investment.duration_days || 0
+  );
 
+  const daysRemaining = Math.max(
+    durationDays - daysPassed,
+    0
+  );
 
+  const investmentAmount = Number(
+    investment.amount || 0
+  );
 
-
-
+  const totalReturn = Number(
+    investment.total_return || 0
+  );
 
   const expectedProfit =
     Number(
-      investment.total_return || 0
-    )
-    -
-    Number(
-      investment.amount || 0
+      investment.total_expected_profit || 0
+    ) ||
+    Math.max(
+      totalReturn - investmentAmount,
+      0
     );
 
+  const profitPaid = Number(
+    investment.profit_paid || 0
+  );
 
+  const dailyProfit = Number(
+    investment.daily_profit || 0
+  );
 
+  const weeklyProfit = Number(
+    investment.weekly_profit || 0
+  );
 
-
+  const roi = Number(
+    investment.roi_percentage ||
+      investment.monthly_roi ||
+      0
+  );
 
   const progress =
-    investment.duration_days
-    ?
-    Math.min(
+    durationDays > 0
+      ? Math.min(
+          (daysPassed / durationDays) * 100,
+          100
+        )
+      : 0;
 
-      (
-        daysPassed /
-        investment.duration_days
-      )
-      *
-      100,
+  const status =
+    investment.status || "Pending";
 
-      100
-
-    )
-    :
-    0;
-
-
-
-
-
-
-
+  const statusLabel =
+    status === "Active"
+      ? "Active Investment"
+      : status;
 
   return (
+    <main className="min-h-screen bg-[#f7f6f2] text-neutral-950">
 
+      {/* HEADER */}
 
-    <main className="min-h-screen bg-gray-50 p-8">
+      <section className="bg-neutral-950 px-6 py-10 text-white lg:px-8">
 
+        <div className="mx-auto max-w-7xl">
 
-      <div className="mx-auto max-w-4xl">
+          <Link
+            href="/dashboard"
+            className="text-sm font-semibold text-white/60 transition hover:text-white"
+          >
+            ← Back to Dashboard
+          </Link>
 
-
-        <Link
-
-          href="/dashboard"
-
-          className="text-emerald-700"
-
-        >
-
-          ← Back to Dashboard
-
-        </Link>
-
-
-
-
-
-
-
-        <section className="mt-6 rounded-xl bg-white p-8 shadow">
-
-
-          <div className="flex justify-between">
-
+          <div className="mt-10 flex flex-col justify-between gap-6 md:flex-row md:items-end">
 
             <div>
 
+              <p className="text-xs font-bold uppercase tracking-[0.35em] text-[#d8bd83]">
+                My Investment
+              </p>
 
-              <h1 className="text-3xl font-bold">
-
+              <h1 className="mt-4 text-4xl font-semibold tracking-tight sm:text-5xl">
                 {investment.property_name}
-
               </h1>
 
-
-
-              <p className="mt-2 text-gray-600">
-
+              <p className="mt-3 text-white/50">
                 {investment.location}
-
               </p>
-
 
             </div>
 
-
-
-
-            <span className="font-semibold text-emerald-700">
-
-              ● {investment.status}
-
-            </span>
-
-
-
-          </div>
-
-
-
-
-
-
-
-          <div className="mt-8 grid gap-5 md:grid-cols-2">
-
-
-            <div className="rounded-lg bg-gray-50 p-5">
-
-              <p className="text-gray-500">
-                Investment Amount
-              </p>
-
-              <h2 className="text-2xl font-bold">
-
-                ${Number(
-                  investment.amount
-                ).toFixed(2)}
-
-              </h2>
-
-            </div>
-
-
-
-
-
-            <div className="rounded-lg bg-gray-50 p-5">
-
-              <p className="text-gray-500">
-                ROI
-              </p>
-
-              <h2 className="text-2xl font-bold">
-
-                {investment.roi_percentage || 0}%
-
-              </h2>
-
-            </div>
-
-
-
-
-
-            <div className="rounded-lg bg-gray-50 p-5">
-
-              <p className="text-gray-500">
-                Daily Earnings
-              </p>
-
-              <h2 className="text-2xl font-bold">
-
-                ${Number(
-                  investment.daily_profit || 0
-                ).toFixed(2)}
-
-              </h2>
-
-            </div>
-
-
-
-
-
-            <div className="rounded-lg bg-gray-50 p-5">
-
-              <p className="text-gray-500">
-                Earned So Far
-              </p>
-
-              <h2 className="text-2xl font-bold text-emerald-700">
-
-                ${earned.toFixed(2)}
-
-              </h2>
-
-            </div>
-
-
-
-          </div>
-
-
-
-
-
-
-
-          <div className="mt-8 space-y-3 text-gray-700">
-
-
-            <p>
-              Start Date:
-              {" "}
-              {
-                investment.start_date
-                ?
-                new Date(
-                  investment.start_date
-                ).toLocaleDateString()
-                :
-                "-"
-              }
-            </p>
-
-
-
-            <p>
-              Maturity Date:
-              {" "}
-              {
-                investment.maturity_date
-                ?
-                new Date(
-                  investment.maturity_date
-                ).toLocaleDateString()
-                :
-                "-"
-              }
-            </p>
-
-
-
-            <p>
-              Days Remaining:
-              {" "}
-              {daysRemaining}
-            </p>
-
-
-
-            <p>
-              Expected Profit:
-              {" "}
-              ${expectedProfit.toFixed(2)}
-            </p>
-
-
-
-            <p>
-              Total Return:
-              {" "}
-              ${Number(
-                investment.total_return || 0
-              ).toFixed(2)}
-            </p>
-
-
-
-          </div>
-
-
-
-
-
-
-
-          <div className="mt-8">
-
-
-            <div className="mb-2 flex justify-between text-sm">
-
-              <span>
-                Investment Progress
+            <div>
+
+              <span
+                className={`
+                  inline-flex
+                  items-center
+                  border
+                  px-4
+                  py-2
+                  text-xs
+                  font-bold
+                  uppercase
+                  tracking-wider
+                  ${
+                    status === "Active"
+                      ? "border-[#c7a86b]/40 bg-[#c7a86b]/10 text-[#d8bd83]"
+                      : "border-white/20 bg-white/5 text-white/70"
+                  }
+                `}
+              >
+                <span className="mr-2 h-2 w-2 rounded-full bg-[#c7a86b]" />
+                {statusLabel}
               </span>
 
-
-              <span>
-                {progress.toFixed(0)}%
-              </span>
-
-
             </div>
-
-
-
-
-
-            <div className="h-3 rounded-full bg-gray-200">
-
-
-              <div
-
-                className="h-3 rounded-full bg-emerald-700"
-
-                style={{
-                  width:`${progress}%`
-                }}
-
-              />
-
-
-            </div>
-
-
 
           </div>
 
+        </div>
+
+      </section>
 
 
-        </section>
+      {/* MAIN CONTENT */}
+
+      <section className="px-6 py-12 lg:px-8">
+
+        <div className="mx-auto max-w-7xl">
+
+          <div className="grid gap-8 lg:grid-cols-[1.4fr_0.8fr]">
+
+            {/* LEFT */}
+
+            <div className="space-y-8">
+
+              {/* INVESTMENT OVERVIEW */}
+
+              <section className="border border-neutral-200 bg-white shadow-sm">
+
+                <div className="border-b border-neutral-200 px-8 py-7">
+
+                  <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#9b7a3f]">
+                    Investment Overview
+                  </p>
+
+                  <h2 className="mt-3 text-2xl font-semibold">
+                    Your position in this opportunity
+                  </h2>
+
+                </div>
 
 
+                <div className="grid sm:grid-cols-2">
 
-      </div>
+                  <DetailCard
+                    label="Investment Amount"
+                    value={`$${investmentAmount.toLocaleString(
+                      undefined,
+                      {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      }
+                    )}`}
+                  />
+
+                  <DetailCard
+                    label="Expected ROI"
+                    value={`${roi}%`}
+                    gold
+                  />
+
+                  <DetailCard
+                    label="Expected Profit"
+                    value={`$${expectedProfit.toFixed(2)}`}
+                  />
+
+                  <DetailCard
+                    label="Total Return"
+                    value={`$${totalReturn.toFixed(2)}`}
+                    gold
+                  />
+
+                </div>
+
+              </section>
 
 
+              {/* EARNINGS */}
 
-    </main>
+              <section className="border border-neutral-200 bg-white shadow-sm">
+
+                <div className="border-b border-neutral-200 px-8 py-7">
+
+                  <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#9b7a3f]">
+                    Earnings
+                  </p>
+
+                  <h2 className="mt-3 text-2xl font-semibold">
+                    Investment performance
+                  </h2>
+
+                </div>
 
 
-  );
+                <div className="grid gap-px bg-neutral-200 sm:grid-cols-3">
 
-}
+                  <PerformanceCard
+                    label="Daily Profit"
+                    value={`$${dailyProfit.toFixed(2)}`}
+                  />
+
+                  <PerformanceCard
+                    label="Weekly Profit"
+                    value={`$${weeklyProfit.toFixed(2)}`}
+                  />
+
+                  <PerformanceCard
+                    label="Profit Received"
+                    value={`$${profitPaid.toFixed(2)}`}
+                  />
+
+                </div>
+
+              </section>
+
+
+              {/* TIMELINE */}
+
+              <section className="border border-neutral-200 bg-white p-8 shadow-sm">
+
+                <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#9b7a3f]">
+                  Investment Timeline
+                </p>
+
+                <h2 className="mt-3 text-2xl font-semibold">
+                  Investment period
+                </h2>
+
+
+                <div className="mt-8 grid gap-6 sm:grid-cols-3">
+
+                  <TimelineItem
+                    label="Start Date"
+                    value={
+                      investment.start_date
+                        ? new Date(
+                            investment.start_date
+                          ).toLocaleDateString()
+                        : "-"
+
+                  />
+
+                  <TimelineItem
+                    label="Maturity Date"
+                    value={
+                      investment.maturity_date
+                        ? new Date(
+                            investment.maturity_date
+                          ).toLocaleDateString()
+                        : "-"
+                    }
+                  />
+
+                  <TimelineItem
+                    label="Days Remaining"
+                    value={`${daysRemaining} days`}
+                  />
+
+                </div>
+
+              </section>
+
+
+              {/* PROGRESS */}
+
+              <section className="border border-neutral-200 bg-white p-8 shadow-sm">
+
+                <div className="flex items-end justify-between gap-4">
+
+                  <div>
+
+                    <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#9b7a3f]
